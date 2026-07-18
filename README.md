@@ -31,4 +31,34 @@ Aby uruchomić grę na własnym komputerze, upewnij się, że masz zainstalowane
 
 1. **Sklonuj repozytorium:**
    ```bash
-   git clone [https://github.com/selogit/imposta](https://github.com/selogit/imposta)
+   git clone [https://github.com/TWOJ_NICK/imposta-game.git](https://github.com/TWOJ_NICK/imposta-game.git)
+   ```
+
+2. **Przejdź do folderu z projektem:**
+   ```bash
+   cd imposta-game
+   ```
+
+3. **Zainstaluj wymagane zależności (biblioteki):**
+   ```bash
+   npm install
+   ```
+
+4. **Uruchom serwer gry:**
+   ```bash
+   node server.js
+   ```
+
+5. **Graj!** Otwórz przeglądarkę i wejdź pod lokalny adres (domyślnie `http://localhost:3000`).
+
+---
+
+## 🎮 Jak grać?
+
+1. **Host** wchodzi na stronę, wpisuje swoją nazwę i klika "Stwórz pokój". W tym momencie na serwerze generowany jest unikalny kod, który Host przekazuje pozostałym graczom.
+2. Reszta znajomych wpisuje swoje nazwy, podaje otrzymany kod i klika "Dołącz".
+3. Po zebraniu całej grupy w Lobby, Host klika **ROZPOCZNIJ GRĘ**.
+4. Serwer losuje role i hasła. Niewiniątka widzą hasło bazowe (np. "Kino"), a Impostor widzi fałszywe hasło z tej samej kategorii (np. "Teatr") – lub nie widzi nic, w zależności od ustawień Hosta.
+5. Każdy gracz przesyła swoje skojarzenie. Niewiniątka starają się udowodnić znajomość hasła, a Impostor próbuje wtopić się w tłum.
+6. W fazie głosowania wszyscy gracze analizują słowa na ekranie i głosują na osobę, która wydaje się oszustem.
+7. Na koniec Host może jednym przyciskiem przywrócić wszystkich graczy z powrotem do Lobby, aby zagrać kolejną rundę!
