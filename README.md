@@ -7,7 +7,7 @@ Przeglądarkowa gra towarzyska typu *social deduction*, w której gracze muszą 
 ## 🌍 Graj Online (Hostowane na Render)
 
 Gra jest gotowa do uruchomienia bezpośrednio w przeglądarce, bez konieczności instalacji! Wystarczy wejść pod adres:
-👉 **[https://TWOJA-NAZWA.onrender.com](https://TWOJA-NAZWA.onrender.com)**
+👉 **[https://imposta.onrender.com](https://imposta.onrender.com)**
 
 > **Ważna uwaga:** Gra jest hostowana na darmowym planie platformy Render. Jeśli nikt nie grał w nią przez ostatnie 15 minut, serwer przechodzi w tryb uśpienia. Przy pierwszej wizycie strona może ładować się około 30-50 sekund. Proszę o cierpliwość! Gdy serwer się wybudzi, gra będzie działać błyskawicznie.
 
