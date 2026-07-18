@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Imposta</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <!-- Menu główne -->
+    <div id="menu" class="box">
+        <h1>Imposta</h1>
+        <input type="text" id="nameInput" placeholder="Twoja nazwa"><br>
+    
+        <!-- <label for="impostorSelect">Liczba Impostorów: (WIP)</label>
+        <select id="impostorSelect">
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+        </select><br><br> -->
+
+        <h3>Stwórz nowy pokój</h3>
+        <button onclick="createRoom()">Stwórz pokój (Host)</button>
+        <hr>
+
+        <form onsubmit="event.preventDefault(); joinRoom();" style="margin-top: 20px;">
+            <h3>Dołącz do istniejącego pokoju</h3>
+            <input type="text" id="codeInput"
+                   placeholder="Kod pokoju"
+                   autocomplete="off"
+                   autocorrect="off" 
+                   autocapitalize="off" 
+                   spellcheck="false">
+            <button type="submit" >Dołącz (Enter)</button>
+        </form>
+    </div>
+
+    <!-- Lobby -->
+    <div id="lobby" class="box hidden">
+        <h2>Kod pokoju: <span id="displayCode" style="color: #007bff; letter-spacing: 2px;"></span></h2>
+        <button onclick="copyRoomCode()" style="background: #6c757d; color: white; border: none; padding: 5px 10px; border-radius: 5px; cursor: pointer; margin-bottom: 10px;">Kopiuj kod 📋</button>
+        <span id="copyFeedback" style="color: green; font-size: 0.8rem; display: block; height: 1rem;"></span>
+        <div id="hostSettings">
+            <h3>Ustawienia hosta:</h3>
+            <label for="hintCheckbox">Podpowiedź dla Impostora:</label>
+            <input type="checkbox" id="hintCheckbox" checked>
+        </div><br>
+        <h3>Gracze:</h3>
+        <ul id="playerList"></ul><br>
+        <button id="startBtn" class="hidden" onclick="startGame()">ROZPOCZNIJ GRĘ</button>
+        <p id="waitMsg">Czekamy na start...</p>
+    </div>
+
+    <div id="wordDisplay" class="box hidden" style="font-weight:bold; font-size: 1.5rem; margin-top: 20px;"></div>
+    <div id="votingResults" class="box hidden"></div>
+    <div id="clueInputSection" class="box hidden"></div>
+
+    <!-- Sekcja głosowania -->
+    <div id="votingSection" class="box hidden">
+        <h3>SKOJARZENIA I GŁOSOWANIE</h3>
+        <div id="clueList" style="text-align: left; margin-bottom: 20px;"></div>
+        <div id="voteButtons"></div>
+    </div>
+
+    <!-- Ekran końcowy -->
+    <div id="endGameScreen" class="hidden">
+        <div id="endGameContent"></div>
+        <button id="lobbyBtn">Powrót do lobby</button>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io();
+        let currentRoom = "";
+        let amIHost = false;
+
+        function createRoom() {
+            const name = document.getElementById('nameInput').value;
+            //const count = document.getElementById('impostorSelect').value;
+            const hasHint = document.getElementById('hintCheckbox').checked;
+            if(!name) return alert("Podaj imię!");
+            
+            socket.emit('createRoom', { 
+                playerName: name, 
+                //impostorCount: parseInt(count),
+                hasHint: hasHint
+            });
+        }
+
+        function joinRoom() {
+            const name = document.getElementById('nameInput').value;
+            const code = document.getElementById('codeInput').value.toUpperCase();
+            if(!name || !code) return alert("Podaj nazwę i kod!");
+            socket.emit('joinRoom', { roomCode: code, playerName: name });
+        }
+
+        function copyRoomCode() {
+            // 1. Pobieramy kod z ekranu
+            const code = document.getElementById('displayCode').innerText;
+            const feedback = document.getElementById('copyFeedback');
+
+            if (!code) return;
+
+            // 2. Kopiujemy do schowka (nowoczesna metoda)
+            navigator.clipboard.writeText(code).then(() => {
+                // 3. Wizualne potwierdzenie dla użytkownika
+                feedback.innerText = "Skopiowano do schowka!";
+                
+                // Zniknięcie napisu po 2 sekundach
+                setTimeout(() => {
+                    feedback.innerText = "";
+                }, 2000);
+            }).catch(err => {
+                console.error('Błąd kopiowania: ', err);
+                alert("Nie udało się skopiować kodu automatycznie.");
+            });
+        }
+
+        function showLobby(code, players, isHost) {
+            currentRoom = code;
+            document.getElementById('menu').classList.add('hidden');
+            document.getElementById('lobby').classList.remove('hidden');
+            document.getElementById('displayCode').innerText = code;
+            if(isHost) {
+                document.getElementById('startBtn').classList.remove('hidden');
+            } else {
+                document.getElementById('hostSettings').classList.add('hidden');
+            }
+            const list = document.getElementById('playerList');
+            list.innerHTML = players.map(p => `<li>${p.name} 👑</li>`).join('');
+        }
+
+        function startGame() {
+            document.getElementById('wordDisplay').innerText = "";
+
+            if (!currentRoom) return;
+
+            const showHint = document.getElementById('hintCheckbox').checked;
+            
+            socket.emit('startGame', { 
+                roomCode: currentRoom, 
+                showHint: showHint 
+            });
+        }
+
+        function sendClue() {
+            const clue = document.getElementById('clueText').value;
+            console.log("Wysyłam skojarzenie:", clue, "do pokoju:", currentRoom); // TO SPRAWDŹ W KONSOLI
+
+            if (!clue) return alert("Wpisz skojarzenie!");
+            if (!currentRoom) return alert("Błąd: Nie znam kodu pokoju!");
+
+            socket.emit('submitClue', { roomCode: currentRoom, clue: clue });
+            
+            // Zmieniamy widok na "czekanie"
+            document.getElementById('clueInputSection').innerHTML = "<em>Skojarzenie wysłane! Czekam na resztę...</em>";
+        }
+
+        function castVote(targetId) {
+            console.log("Oddaję głos na:", targetId);
+            
+            socket.emit('submitVote', { 
+                roomCode: currentRoom, 
+                targetId: targetId 
+            });
+
+            // Ukrywamy przyciski, żeby gracz nie głosował kilka razy
+            document.getElementById('voteButtons').innerHTML = "<p>Twój głos został oddany. Czekamy na resztę...</p>";
+        }
+
+        // OBSŁUGA ZDARZEŃ Z SERWERA
+        socket.on('roomCreated', ({ roomCode, players }) => {
+            currentRoom = roomCode;
+            amIHost = true;
+            document.getElementById('waitMsg').classList.add('hidden');
+            showLobby(roomCode, players, true);
+        });
+
+        // Obsługa dołączenia do pokoju dla zwykłego gracza
+        socket.on('roomJoined', ({ roomCode, players }) => {
+            currentRoom = roomCode;
+            amIHost = false;
+            const waitMsg = document.getElementById('waitMsg');
+            waitMsg.innerText = "Czekamy, aż Host rozpocznie grę...";
+            waitMsg.classList.remove('hidden');
+            showLobby(roomCode, players, false);
+        });
+
+        socket.on('updatePlayerList', (players) => {
+            const codeInput = document.getElementById('codeInput').value.toUpperCase();
+            if (codeInput) {
+                currentRoom = codeInput; 
+            }
+
+            const list = document.getElementById('playerList');
+
+            // Mapujemy graczy, sprawdzając, który z nich to "JA"
+            list.innerHTML = players.map(p => {
+                // Sprawdzamy, czy ID gracza z pętli jest takie samo jak nasze ID połączenia
+                const isMe = p.id === socket.id;
+                
+                // Jeśli to ja, dodajemy <strong>, jeśli nie - zostawiamy samo imię
+                const nameDisplay = isMe ? `<strong>${p.name}</strong>` : p.name;
+                
+                // Sprawdzamy koronę dla hosta
+                const crown = p.role === 'host' ? '👑' : '';
+
+                return `<li>${nameDisplay} ${crown}</li>`;
+            }).join('');
+
+            document.getElementById('menu').classList.add('hidden');
+            document.getElementById('lobby').classList.remove('hidden');
+        });
+
+        socket.on('gameStarted', () => {
+            const startBtn = document.getElementById('startBtn');
+            if (startBtn) {
+                startBtn.classList.add('hidden');
+            }
+
+            const endScreen = document.getElementById('endGameScreen');
+            if (!endScreen.classList.contains('hidden')) {
+                endScreen.classList.add('hidden');
+            }
+
+            // Chowamy lobby i menu
+            document.getElementById('lobby').classList.add('hidden');
+            //document.getElementById('menu').classList.add('hidden');
+            
+            // Na wszelki wypadek chowamy też sekcję głosowania (z poprzedniej rundy)
+            document.getElementById('votingSection').classList.add('hidden');
+            
+            console.log("Gra wystartowała, czekam na receiveWord...");
+        });
+
+        socket.on('receiveWord', (data) => {
+            // 1. Znajdujemy kontenery
+            const wordDisplay = document.getElementById('wordDisplay');
+            const inputSection = document.getElementById('clueInputSection');
+            
+            // 2. Upewniamy się, że są widoczne (usuwamy hidden)
+            wordDisplay.classList.remove('hidden');
+            inputSection.classList.remove('hidden');
+
+            // 3. Generujemy widok HASŁA i ROLI
+            wordDisplay.style.color = data.isImpostor ? "#e74c3c" : "#2ecc71"; // Czerwony vs Zielony
+            wordDisplay.innerHTML = `
+                <div style="background: #fff; border: 3px solid; padding: 20px; border-radius: 15px; margin-bottom: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+                    <h2 style="margin: 0;">${data.isImpostor ? "JESTEŚ IMPOSTOREM 😈" : "JESTEŚ NIEWINIĄTKIEM 😇"}</h2>
+                    <hr>
+                    <p style="font-size: 1.3rem; margin: 10px 0;">
+                        ${data.isImpostor ? "Twoja podpowiedź" : "Twoje hasło"}: 
+                        <span style="background: #eee; padding: 2px 8px; border-radius: 4px;"><strong>${data.word}</strong></span>
+                    </p>
+                </div>
+            `;
+
+            inputSection.innerHTML = `
+                <form onsubmit="event.preventDefault(); sendClue();" style="margin-top: 20px;">
+                    <p><strong>Wpisz swoje skojarzenie:</strong></p>
+                    <input type="text" id="clueText"
+                           placeholder="Pisz tutaj..."
+                           autocomplete="off" 
+                           autocorrect="off" 
+                           autocapitalize="off" 
+                           spellcheck="false" 
+                           style="padding: 10px; width: 70%;" autofocus>
+                    <button type="submit" style="padding: 10px; cursor: pointer;">Wyślij (Enter)</button>
+                </form>
+            `;
+        });
+
+        socket.on('displayCluesAndVote', (playersList) => {
+            document.getElementById('clueInputSection').classList.add('hidden');
+            document.getElementById('votingResults').classList.add('hidden');
+            const votingSection = document.getElementById('votingSection');
+            votingSection.classList.remove('hidden');
+
+            const clueList = document.getElementById('clueList');
+            const voteButtons = document.getElementById('voteButtons');
+            
+            clueList.innerHTML = "<h4>Historia skojarzeń:</h4>";
+            voteButtons.innerHTML = "";
+
+            playersList.forEach(p => {
+                const historyText = p.clues.join(" ➔ ");
+
+                const item = document.createElement('div');
+                item.style.marginBottom = "10px";
+                item.style.padding = "8px";
+                item.style.background = "#f8f9fa";
+                item.style.borderRadius = "5px";
+                
+                item.innerHTML = `
+                    <strong>${p.name}:</strong> 
+                    <span style="color: #555;">${historyText}</span>
+                `;
+                clueList.appendChild(item);
+
+                if (p.id !== socket.id) {
+                    const btn = document.createElement('button');
+                    btn.innerText = `Głosuj na: ${p.name}`;
+                    btn.onclick = () => castVote(p.id);
+                    voteButtons.appendChild(btn);
+                }
+            });
+            const skipBtn = document.createElement('button');
+            skipBtn.innerText = "Pomiń głosowanie (Skip)";
+            skipBtn.style.display = "block";
+            skipBtn.style.margin = "auto";
+            skipBtn.style.background = "#95a5a6"; // Szary kolor dla odróżnienia
+            skipBtn.style.marginTop = "15px";
+            
+            // Przesyłamy 'skip' jako targetId
+            skipBtn.onclick = () => castVote('skip');
+            
+            voteButtons.appendChild(skipBtn);
+        });
+
+        socket.on('votingStarted', (playersList) => {
+            console.log("Otrzymano listę graczy do głosowania:", playersList); // Sprawdź to w F12!
+            const section = document.getElementById('votingSection');
+            const btnContainer = document.getElementById('voteButtons');
+            section.classList.remove('hidden');
+            btnContainer.innerHTML = "";
+
+            playersList.forEach(player => {
+                // Tworzymy przycisk dla każdego gracza
+                const btn = document.createElement('button');
+                btn.innerText = player.name;
+                btn.style.margin = "5px";
+                btn.style.padding = "10px";
+                
+                // Ważne: używamy player.id, żeby serwer wiedział na kogo głosujemy
+                btn.onclick = () => castVote(player.id);
+                
+                btnContainer.appendChild(btn);
+            });
+        });
+
+        socket.on('continueGame', (data) => {
+            votingResults.innerHTML = `
+                <div style="background: #fff; border: 3px solid; padding: 20px; border-radius: 15px; margin-bottom: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+                    <h3 style="margin: 0;">${data.message}</h3>
+                </div>
+            `;
+            votingResults.classList.remove('hidden');
+
+            // 1. Ukrywamy sekcję głosowania
+            document.getElementById('votingSection').classList.add('hidden');
+
+            // 2. Przywracamy i czyścimy sekcję wpisywania skojarzenia
+            const inputSection = document.getElementById('clueInputSection');
+            inputSection.classList.remove('hidden');
+            
+            // Resetujemy zawartość pola (bo wcześniej zmieniliśmy ją na "Czekanie na resztę")
+            inputSection.innerHTML = `
+                <form onsubmit="event.preventDefault(); sendClue();" style="margin-top: 20px;">
+                    <p><strong>Gra trwa dalej!</strong> Wpisz kolejne skojarzenie:</p>
+                    <input type="text" id="clueText"
+                           placeholder="Pisz tutaj..."
+                           autocomplete="off" 
+                           autocorrect="off" 
+                           autocapitalize="off" 
+                           spellcheck="false" 
+                           style="padding: 10px; width: 70%;" autofocus>
+                    <button type="submit" style="padding: 10px; cursor: pointer;">Wyślij (Enter)</button>
+                </form>
+            `;
+        });
+
+        socket.on('votingFinished', (data) => {
+            endGameContent.innerHTML = `
+                <div style="background: #fff; border: 3px solid; padding: 20px; border-radius: 15px; margin-bottom: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+                    <h3 style="margin: 0;">${data.message}</h3>
+                </div>
+            `;
+            endGameScreen.classList.remove('hidden');
+
+            document.getElementById('lobbyBtn').addEventListener('click', () => {
+                endGameScreen.classList.add('hidden');
+
+                document.querySelectorAll('.box').forEach(div => {
+                    div.classList.add('hidden');
+                });
+
+                const lobby = document.getElementById('lobby');
+                if (lobby) {
+                    lobby.classList.remove('hidden');
+                    console.log("Powrót do lobby");
+                }
+
+                if (amIHost) {
+                    const hostSettings = document.getElementById('hostSettings');
+                    if (hostSettings) hostSettings.classList.remove('hidden');
+
+                    const startBtn = document.getElementById('startBtn');
+                    if (startBtn) {
+                        startBtn.innerText = "ZAGRAJ PONOWNIE 🔄";
+                        startBtn.classList.remove('hidden');
+                    }
+                } else {
+                    const waitMsg = document.getElementById('waitMsg');
+                    if (waitMsg) {
+                        waitMsg.innerText = "Host dostosowuje ustawienia nowej rundy...";
+                        waitMsg.classList.remove('hidden');
+                    }
+                }
+            });
+        });
+        socket.on('error', (msg) => alert(msg));
+    </script>
+</body>
+</html>
