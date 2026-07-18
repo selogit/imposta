@@ -70,4 +70,4 @@ Aby uruchomić grę na własnym komputerze, upewnij się, że masz zainstalowane
 4. Serwer losuje role i hasła. Niewiniątka widzą hasło bazowe (np. "Kino"), a Impostor widzi fałszywe hasło z tej samej kategorii (np. "Teatr") – lub nie widzi nic, w zależności od ustawień Hosta.
 5. Każdy gracz przesyła swoje skojarzenie. Niewiniątka starają się udowodnić znajomość hasła, a Impostor próbuje wtopić się w tłum.
 6. W fazie głosowania wszyscy gracze analizują słowa na ekranie i głosują na osobę, która wydaje się oszustem.
-7. Na koniec Host może jednym przyciskiem przywrócić wszystkich graczy z powrotem do Lobby, aby zagrać kolejną rundę!
+7. Na koniec wszyscy wracają do lobby i Host decyduje czy wystartować kolejną rundę!
