@@ -40,7 +40,7 @@ Aby uruchomić grę na własnym komputerze, upewnij się, że masz zainstalowane
 
 1. **Sklonuj repozytorium:**
    ```bash
-   git clone [https://github.com/TWOJ_NICK/imposta-game.git](https://github.com/TWOJ_NICK/imposta-game.git)
+   git clone [https://github.com/selogit/imposta](https://github.com/selogit/imposta)
    ```
 
 2. **Przejdź do folderu z projektem:**
